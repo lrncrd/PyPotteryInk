@@ -66,6 +66,7 @@
             const parts = [p.model || '?', `${p.style || 'fine'} stippling`, plural(p.variants || 1, 'version'),
                 p.reference && p.reference !== 'none' ? `reference: ${p.reference}` : 'no reference',
                 p.align ? 'registered' : 'not registered', `input: ${input}`];
+            if (p.keep_scale) parts.push('scale bar kept');
             if (p.budget_usd) parts.push(`stop at $${p.budget_usd}`);
             if (p.extra_prompt) parts.push(`extra: "${p.extra_prompt}"`);
             return parts.join(' · ');
@@ -121,6 +122,7 @@
             reference: refMode ? refMode.value : 'none',
             reference_hash: await referenceHash(),
             align: $('cloud-align').checked,
+            keep_scale: $('cloud-keep-scale').checked,
             use_preprocessed: $('cloud-use-pre').checked,
         };
     }

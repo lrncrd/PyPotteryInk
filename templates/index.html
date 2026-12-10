@@ -11,7 +11,7 @@
     <!-- Local Offline Vendor Assets with CDN Fallback -->
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css';">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/fonts.css') }}" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap';">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version }}&t=20261101a">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version }}&t=20261210a">
 </head>
 
 <body>
@@ -629,6 +629,14 @@
                         </div>
 
                         <div class="form-group">
+                            <label class="switch-row">
+                                <input type="checkbox" id="cloud-keep-scale" aria-describedby="cloud-keep-scale-note">
+                                <span>Keep the scale bar</span>
+                            </label>
+                            <small class="field-note" id="cloud-keep-scale-note">For drawings that have one. The model redraws it, numbers included: check it against the original before publishing.</small>
+                        </div>
+
+                        <div class="form-group">
                             <label for="cloud-model-select">
                                 Model
                                 <span class="info-tooltip"
@@ -730,7 +738,7 @@
                         <details class="run-advanced">
                             <summary>Additional instructions</summary>
                             <div class="run-advanced-body">
-                                <p class="field-note">Text added after the standard prompt, for example &ldquo;the drawing has a scale bar: keep it&rdquo;. The standard prompt cannot be changed. Custom text makes results harder to reproduce.</p>
+                                <p class="field-note">Text added after the standard prompt, for example &ldquo;the dashed line is a reconstruction: keep it dashed&rdquo;. The standard prompt cannot be changed. Custom text makes results harder to reproduce.</p>
                                 <textarea id="cloud-extra-prompt" class="form-control" rows="3" maxlength="1000"
                                     placeholder="Optional"></textarea>
                             </div>
@@ -879,8 +887,8 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/projects.js') }}?v={{ version }}&t=20261101a"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}?v={{ version }}&t=20261101a"></script>
+    <script src="{{ url_for('static', filename='js/projects.js') }}?v={{ version }}&t=20261210a"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v={{ version }}&t=20261210a"></script>
 </body>
 
 </html>

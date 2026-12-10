@@ -1474,6 +1474,7 @@ document.getElementById('diag-model-select').addEventListener('change', function
                     variants: variants(),
                     extra_prompt: $('cloud-extra-prompt').value,
                     align: $('cloud-align').checked,
+                    keep_scale: $('cloud-keep-scale').checked,
                     budget_usd: $('cloud-budget').value
                 })
             });

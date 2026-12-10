@@ -80,9 +80,21 @@ UNSUPPORTED_PARAMS = {
 
 # ------------------------------------------------------------------------------ prompts
 
+_NO_TEXT = "Do not add any text, letters, labels or numbers. "
+# Takes the place of _NO_TEXT when the user asks to keep the scale bar: its numbers are text too, so the
+# two rules cannot stand side by side. Not part of the benchmark.
+_KEEP_SCALE = (
+    "If image 1 contains a metric scale bar, keep it: redraw it in clean black ink at exactly the same "
+    "position, length, thickness and orientation, with the same ends, divisions and tick marks and the same "
+    "alternation of black and white segments (black segments stay solid black, never stippled). Copy its "
+    "numbers and unit of measurement exactly as written in image 1. Do not lengthen, shorten, move or restyle "
+    "the scale bar. If image 1 has no scale bar, do not add one. "
+    "Apart from the numbers and unit of the scale bar, do not add any text, letters, labels or numbers. "
+)
+
 _COMMON = (
     "Use stippling only for shading: no hatching, no parallel line shading, no grey tones or grey fills. "
-    "Do not add any text, letters, labels or numbers. "
+    + _NO_TEXT +
     "Where a fracture interrupts an outline, image 1 has short thin lines or dashes showing how the outline "
     "would continue: keep every one of them, in the same place. "
     "The background must be pure white everywhere outside the drawing: no paper texture, no grey tint, no shadows."
@@ -182,14 +194,16 @@ STYLES = {
 }
 
 
-def build_prompt(style, extra="", reference="none"):
+def build_prompt(style, extra="", reference="none", keep_scale=False):
     """Frozen base prompt (with or without a style reference) + style fragment (+ the user's optional
-    additional instructions)."""
+    additional instructions). `keep_scale` swaps the "no text" rule for one that keeps the scale bar."""
     if style not in STYLES:
         raise ValueError(f"Unknown style '{style}'")
     if reference not in REFERENCE_MODES:
         raise ValueError(f"Unknown reference mode '{reference}'")
     base = BASE_PROMPT if reference == "none" else REFERENCE_PROMPTS[reference]
+    if keep_scale:
+        base = base.replace(_NO_TEXT, _KEEP_SCALE)
     prompt = base + " " + STYLES[style]["fragment"]
     extra = (extra or "").strip()
     if extra:
@@ -436,7 +450,7 @@ def _save(img, path, dpi):
 
 def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra="", do_align=True,
               budget_usd=None, progress=None, cancel=None, workers=DEFAULT_WORKERS,
-              reference="none", reference_images=()):
+              reference="none", reference_images=(), keep_scale=False):
     """Ink every image of `input_folder`. Each drawing is sent `variants` times.
 
     `progress(dict)` is called after every event with: done, total, current, cost_usd, estimated_usd,
@@ -449,7 +463,7 @@ def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra
     files = sorted(p for p in in_dir.iterdir() if p.suffix.lower() in IMAGE_EXTS)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "logs").mkdir(exist_ok=True)
-    prompt = build_prompt(style, extra, reference)
+    prompt = build_prompt(style, extra, reference, keep_scale)
     refs = prepare_references(reference, list(reference_images))
     p_hash = prompt_hash(prompt)
     est_each = (MODELS.get(model) or CUSTOM_MODEL)["est_usd"]
@@ -504,7 +518,8 @@ def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra
             name = f.name if variants == 1 else f"{f.stem}_v{v}{f.suffix}"
             emit(current=name)
             row = {"file": name, "source": f.name, "variant": v, "model": model, "style": style,
-                   "prompt_hash": p_hash, "custom_prompt": bool(extra.strip()), "reference": reference, "aligned": "",
+                   "prompt_hash": p_hash, "custom_prompt": bool(extra.strip()), "reference": reference,
+                   "scale_bar": bool(keep_scale), "aligned": "",
                    "seconds": "", "cost_usd": "", "tokens_in": "", "tokens_out": "", "provider": "", "error": ""}
             try:
                 with Image.open(f) as opened:
@@ -551,8 +566,8 @@ def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra
             ex.submit(worker)
 
     log_path = out_dir / "logs" / f"cloud_log_{datetime.now():%Y%m%d_%H%M%S}.csv"
-    cols = ["file", "source", "variant", "model", "style", "prompt_hash", "custom_prompt", "reference", "aligned",
-            "seconds", "cost_usd", "tokens_in", "tokens_out", "provider", "error"]
+    cols = ["file", "source", "variant", "model", "style", "prompt_hash", "custom_prompt", "reference", "scale_bar",
+            "aligned", "seconds", "cost_usd", "tokens_in", "tokens_out", "provider", "error"]
     with open(log_path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()

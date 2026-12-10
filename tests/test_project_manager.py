@@ -98,8 +98,9 @@ def test_config_label_cloud_separates_every_setting_that_changes_the_result():
         config_label("cloud", {**base, "reference": "sheet", "reference_hash": "11223344"}),
         config_label("cloud", {**base, "reference": "style", "reference_hash": "aabbccdd"}),
         config_label("cloud", {**base, "align": True}),
+        config_label("cloud", {**base, "keep_scale": True}),
     }
-    assert len(labels) == 9
+    assert len(labels) == 10
     # budget and surrounding whitespace do not change the result, so they do not open a new folder
     assert config_label("cloud", {**base, "budget_usd": 5, "extra_prompt": "   "}) == plain
 

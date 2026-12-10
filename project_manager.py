@@ -77,6 +77,8 @@ def config_label(mode: str, params: Dict) -> str:
             parts.append('extra-' + hashlib.sha1(extra.encode('utf-8')).hexdigest()[:6])
         if params.get('align'):   # off by default: only a registered run gets the suffix
             parts.append('aligned')
+        if params.get('keep_scale'):
+            parts.append('scale')
         if params.get('input') == 'preprocessed':
             parts.append('pre')
         return '_'.join(parts)

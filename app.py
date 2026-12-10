@@ -333,7 +333,7 @@ def _cloud_params(data):
         "model": model, "style": data.get('style', 'fine'), "variants": variants,
         "extra_prompt": str(data.get('extra_prompt') or '')[:1000],
         "reference": reference, "reference_hash": ref_hash if reference != 'none' else '',
-        "align": bool(data.get('align', False)),
+        "align": bool(data.get('align', False)), "keep_scale": bool(data.get('keep_scale', False)),
         "budget_usd": budget if budget and budget > 0 else None,
     }
 
@@ -1230,6 +1230,7 @@ def cloud_start():
         except ValueError as e:
             return jsonify({"success": False, "error": str(e)}), 400
         do_align = bool(data.get('align', False))
+        keep_scale = bool(data.get('keep_scale', False))
         use_preprocessed = bool(data.get('use_preprocessed', True))
 
         try:
@@ -1259,7 +1260,7 @@ def cloud_start():
                     api_key=api_key, input_folder=str(input_dir), output_dir=str(scratch), model=model,
                     style=style, variants=variants, extra=extra, do_align=do_align, budget_usd=budget,
                     progress=on_progress, cancel=cancel,
-                    reference=reference, reference_images=reference_images)
+                    reference=reference, reference_images=reference_images, keep_scale=keep_scale)
                 try:
                     _record_cloud_run(project_id, results, run_params, scratch, entries)
                 except Exception as e:   # paid results: keep them even if sorting them fails

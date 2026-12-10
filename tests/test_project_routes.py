@@ -207,6 +207,7 @@ def test_cloud_results_are_recorded_without_the_key(client, monkeypatch):
     pid = new_project(c, ('a.png', 200), ('b.png', 30))
 
     def fake_run_batch(api_key, input_folder, output_dir, variants=1, **kw):
+        assert kw['keep_scale'] is True
         os.makedirs(output_dir, exist_ok=True)
         items = []
         for f in sorted(os.listdir(input_folder)):
@@ -223,9 +224,9 @@ def test_cloud_results_are_recorded_without_the_key(client, monkeypatch):
     monkeypatch.setattr(c.A.cloud, "run_batch", fake_run_batch)
     r = c.post('/api/cloud/start', json={'project_id': pid, 'drawings': ['a.png', 'b.png'], 'api_key': 'sk-secret',
                                          'consent': True, 'model': 'openai/gpt-image-2', 'style': 'fine',
-                                         'variants': 2, 'reference': 'none'})
+                                         'variants': 2, 'reference': 'none', 'keep_scale': True})
     res = wait(c, r.get_json()['session_id'])['results']
-    assert res['folders'] == ['cloud/gpt-image-2_fine_v2']
+    assert res['folders'] == ['cloud/gpt-image-2_fine_v2_scale']
     for item in res['items']:
         assert c.get(f"/api/projects/{pid}/file/outputs/{item['output_path']}").status_code == 200
         assert c.get(f"/api/projects/{pid}/file/{item['input_path']}").status_code == 200
