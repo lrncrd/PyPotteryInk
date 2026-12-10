@@ -61,6 +61,7 @@ import threading
 from queue import Queue
 
 import cloud
+from image_dpi import dpi_of
 from ink import process_folder, process_single_image
 from models import _MODELS_CACHE_DIR
 from preprocessing import DatasetAnalyzer, apply_recommended_adjustments, check_image_quality
@@ -1554,13 +1555,14 @@ def preprocess_images():
                     try:
                         source = project_manager.drawing_path(project_id, name, 'original')
                         with Image.open(source) as img:
+                            dpi = dpi_of(img)
                             image = img.convert('RGB')
                         quality_check = check_image_quality(image, model_stats)
                         if quality_check['recommendations']:
                             result = apply_recommended_adjustments(image, model_stats, verbose=False)
                             # write next to the target and swap: a run reading the old file is not affected
                             tmp = pre_dir / f".tmp-{uuid.uuid4().hex}{Path(name).suffix}"
-                            result.save(tmp)
+                            result.save(tmp, **dpi)
                             os.replace(tmp, pre_dir / name)
                             project_manager.set_preprocessed(project_id, name, {
                                 'at': datetime.now().isoformat(timespec='seconds'), 'stats': stats_label,

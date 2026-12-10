@@ -23,6 +23,8 @@ import numpy as np
 import requests
 from PIL import Image, ImageOps
 
+from image_dpi import dpi_of
+
 # Verify HTTPS against the OS trust store instead of certifi's bundle: antivirus TLS scanning
 # re-signs traffic with a root CA that only the OS knows, and certifi then fails.
 try:
@@ -423,12 +425,13 @@ def ink_image(api_key, model, prompt, src, do_align=True, references=()):
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".tif", ".tiff")
 
 
-def _save(img, path):
+def _save(img, path, dpi):
+    """`dpi`: the resolution of the source drawing, from dpi_of()."""
     ext = Path(path).suffix.lower()
     if ext in (".jpg", ".jpeg"):
-        img.convert("L").save(path, quality=95)
+        img.convert("L").save(path, quality=95, **dpi)
     else:
-        img.convert("L").save(path)
+        img.convert("L").save(path, **dpi)
 
 
 def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra="", do_align=True,
@@ -504,9 +507,11 @@ def run_batch(api_key, input_folder, output_dir, model, style, variants=1, extra
                    "prompt_hash": p_hash, "custom_prompt": bool(extra.strip()), "reference": reference, "aligned": "",
                    "seconds": "", "cost_usd": "", "tokens_in": "", "tokens_out": "", "provider": "", "error": ""}
             try:
-                src = ImageOps.exif_transpose(Image.open(f)).convert("L")
+                with Image.open(f) as opened:
+                    dpi = dpi_of(opened)
+                    src = ImageOps.exif_transpose(opened).convert("L")
                 out, info = ink_image(api_key, model, prompt, src, do_align, refs)
-                _save(out, out_dir / name)
+                _save(out, out_dir / name, dpi)
                 row.update(aligned=info["aligned"], seconds=round(info["seconds"], 1),
                            cost_usd=info["cost"] if info["cost"] is not None else "",
                            tokens_in=info["tokens_in"] if info["tokens_in"] is not None else "",
