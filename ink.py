@@ -28,6 +28,7 @@ import matplotlib.pyplot as plt
 # Local imports (keep unchanged for compatibility with your app)
 from models import Pix2Pix_Turbo
 from utils import visualize_patches, print_disclosure_reminder
+from image_dpi import dpi_of
 
 # --- Device selection with MPS support ---
 # Prefer MPS (Apple silicon) if available, otherwise CUDA, otherwise CPU.
@@ -383,6 +384,7 @@ def process_single_image(
         input_image = Image.open(input_image_path_or_pil).convert('RGB')
     else:
         input_image = input_image_path_or_pil.convert('RGB')
+    dpi = dpi_of(input_image)
 
     if input_image.width < patch_size or input_image.height < patch_size:
         new_width = max(input_image.width, patch_size)
@@ -479,7 +481,7 @@ def process_single_image(
         output_image = output_image.resize(original_size, Image.BICUBIC)
         output_image = output_image.convert('L')
         output_image = ImageEnhance.Contrast(output_image).enhance(1.5)
-        output_image.save(output_path)
+        output_image.save(output_path, **dpi)
         print(f"\n✅ Processing complete! Saving to: {output_path}")
         print("💾 Image saved successfully")
         return output_path
@@ -577,6 +579,7 @@ def process_folder(
 
             try:
                 input_image = Image.open(input_path).convert('RGB')
+                dpi = dpi_of(input_image)
 
                 ### pad image if needed ##############################
                 if input_image.width < patch_size or input_image.height < patch_size:
@@ -667,7 +670,7 @@ def process_folder(
                 output_image = output_image.resize(original_size, Image.BICUBIC)
                 output_image = output_image.convert('L')
                 output_image = ImageEnhance.Contrast(output_image).enhance(1.5)
-                output_image.save(output_filename)
+                output_image.save(output_filename, **dpi)
 
                 end_time = time.time()
                 processing_time = end_time - start_time
