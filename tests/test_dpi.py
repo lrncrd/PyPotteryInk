@@ -1,4 +1,6 @@
 """The resolution (DPI) written in a drawing must be the same in its inked version."""
+import io
+import struct
 import sys
 from pathlib import Path
 
@@ -79,3 +81,69 @@ def test_preprocessed_version_keeps_the_dpi(client):
     assert r["success"], r
     wait(c, r["session_id"])
     assert _dpi(c.A.project_manager.drawing_path(pid, "dark.png", "preprocessed")) == (600, 600)
+
+
+# --- Resolution saved by Photoshop only (the one Photoshop shows) ------------------------------
+
+def _ps_block(ppi):
+    data = struct.pack(">IHHIHH", int(ppi * 65536), 1, 1, int(ppi * 65536), 1, 1)
+    return b"8BIM" + struct.pack(">H", 0x03ED) + b"\x00\x00" + struct.pack(">I", len(data)) + data
+
+
+def _jpeg_with_photoshop_dpi_only(path, ppi, exif_without_resolution=False):
+    """A JPEG whose JFIF header states no unit and whose only resolution is Photoshop's (APP13)."""
+    buf = io.BytesIO()
+    kw = {}
+    if exif_without_resolution:     # Pillow then reports a default 72 dpi
+        exif = Image.Exif()
+        exif[0x0110] = "scanner"
+        kw["exif"] = exif.tobytes()
+    Image.new("L", (400, 300), 200).save(buf, "JPEG", dpi=(1, 1), **kw)
+    d = bytearray(buf.getvalue())
+    j = d.find(b"JFIF\x00")
+    d[j + 7] = 0                    # unit 0: aspect ratio only, no resolution
+    payload = b"Photoshop 3.0\x00" + _ps_block(ppi)
+    app13 = b"\xff\xed" + struct.pack(">H", len(payload) + 2) + payload
+    path.write_bytes(bytes(d[:2]) + app13 + bytes(d[2:]))
+
+
+@pytest.mark.parametrize("exif_without_resolution", [False, True])
+def test_dpi_saved_by_photoshop_only_is_kept(tmp_path, monkeypatch, exif_without_resolution):
+    def fake_call(api_key, model, prompt, images, aspect, quality="medium"):
+        return images[0].copy(), 0.0, {}, {}
+    monkeypatch.setattr(cloud, "call_model", fake_call)
+    src = tmp_path / "in"
+    src.mkdir()
+    _jpeg_with_photoshop_dpi_only(src / "a.jpg", 300, exif_without_resolution)
+    with Image.open(src / "a.jpg") as im:
+        assert dpi_of(im) == {"dpi": (300.0, 300.0)}
+    result = cloud.run_batch("key", src, tmp_path / "out", "openai/gpt-image-2", "fine")
+    assert result["successful"] == 1, result["errors"]
+    assert _dpi(tmp_path / "out" / "a.jpg") == (300, 300)
+
+
+def test_photoshop_dpi_in_tiff_without_unit(tmp_path):
+    path = tmp_path / "a.tif"
+    Image.new("L", (40, 30), 200).save(path, tiffinfo={296: 1, 282: 72, 283: 72, 34377: _ps_block(600)})
+    with Image.open(path) as im:
+        assert dpi_of(im) == {"dpi": (600.0, 600.0)}
+
+
+def test_photoshop_dpi_wins_over_the_standard_one(tmp_path):
+    path = tmp_path / "a.jpg"
+    _jpeg_with_photoshop_dpi_only(path, 300)
+    d = bytearray(path.read_bytes())
+    j = d.find(b"JFIF\x00")
+    d[j + 7] = 1
+    d[j + 8:j + 12] = struct.pack(">HH", 72, 72)
+    path.write_bytes(bytes(d))
+    with Image.open(path) as im:
+        assert im.info["dpi"] == (72, 72)
+        assert dpi_of(im) == {"dpi": (300.0, 300.0)}
+
+
+def test_broken_photoshop_block_falls_back(tmp_path):
+    path = tmp_path / "a.tif"
+    Image.new("L", (40, 30), 200).save(path, dpi=(300, 300), tiffinfo={34377: b"8BIM\x03\xed\x00"})
+    with Image.open(path) as im:
+        assert dpi_of(im) == {"dpi": (300.0, 300.0)}
