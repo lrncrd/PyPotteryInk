@@ -9,6 +9,10 @@ name: Auto Release
 "on":
   push:
     branches: [main]
+    # docs/ is only the old website (now redirect pages to the PyPottery site):
+    # changing it must not publish a new app version
+    paths-ignore:
+      - "docs/**"
 
 permissions:
   contents: write
